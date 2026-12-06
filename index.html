@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Панель">
+<meta name="robots" content="noindex, nofollow">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Панель</title>
+<style>
+  /* Пишется под Safari iOS 14: без dvh, :has(), aspect-ratio, container queries. */
+  html, body { margin: 0; height: 100%; background: #000; }
+  body {
+    color: #e8e6e1;
+    font-family: -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    overflow: hidden;
+    transition: opacity 2s;
+  }
+  body.night { opacity: .45; }
+  .wrap {
+    position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+    padding: 14px 18px;
+    padding-left: max(18px, env(safe-area-inset-left));
+    padding-right: max(18px, env(safe-area-inset-right));
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    grid-template-rows: 1fr auto;
+    grid-template-areas: "time weather" "status status";
+    grid-column-gap: 22px; grid-row-gap: 12px;
+    box-sizing: border-box;
+  }
+  @media (orientation: portrait) {
+    .wrap {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto 1fr auto;
+      grid-template-areas: "time" "weather" "status";
+      padding-top: max(26px, env(safe-area-inset-top));
+    }
+  }
+
+  /* ---------- время ---------- */
+  .time { grid-area: time; display: flex; flex-direction: column; justify-content: center; }
+  .clock {
+    font-size: 118px; line-height: .95; font-weight: 200; letter-spacing: -3px;
+    font-variant-numeric: tabular-nums; color: #f4f2ec;
+  }
+  .clock .sec { font-size: 34px; letter-spacing: 0; color: #6f6c66; margin-left: 6px; font-weight: 300; }
+  .date { margin-top: 10px; font-size: 22px; color: #b9b5ad; }
+  .date b { color: #f4f2ec; font-weight: 500; }
+  .sun { margin-top: 8px; font-size: 15px; color: #77736c; }
+  @media (orientation: portrait) {
+    .clock { font-size: 96px; }
+  }
+
+  /* ---------- погода ---------- */
+  .weather { grid-area: weather; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+  .now { display: flex; align-items: center; }
+  .now .icon { font-size: 42px; line-height: 1; margin-right: 8px; }
+  .now .temp { font-size: 54px; font-weight: 200; line-height: 1; font-variant-numeric: tabular-nums; }
+  @media (orientation: portrait) {
+    .now .icon { font-size: 54px; margin-right: 12px; }
+    .now .temp { font-size: 66px; }
+    .now .desc { font-size: 15px; margin-left: 16px; }
+    .weather { justify-content: flex-start; padding-top: 28px; }
+  }
+  .now .desc { margin-left: 12px; font-size: 14px; color: #b9b5ad; line-height: 1.35; white-space: nowrap; min-width: 0; }
+  .now .desc b { color: #e8e6e1; font-weight: 500; display: block; font-size: 17px; }
+  .hours { display: flex; margin-top: 14px; border-top: 1px solid #24231f; padding-top: 10px; }
+  .hours div { flex: 1; text-align: center; font-size: 13px; color: #8a867e; }
+  .hours div span { display: block; font-size: 20px; margin: 3px 0 2px; }
+  .hours div em { display: block; font-style: normal; font-size: 16px; color: #e8e6e1; font-variant-numeric: tabular-nums; }
+  .hours div i { display: block; font-style: normal; font-size: 11px; color: #5d8fc4; min-height: 13px; }
+  .tomorrow { margin-top: 10px; font-size: 14px; color: #8a867e; }
+  .tomorrow b { color: #c9c5bd; font-weight: 500; }
+
+  /* ---------- статус ---------- */
+  .status { grid-area: status; display: flex; flex-wrap: wrap; align-items: center; border-top: 1px solid #24231f; padding-top: 10px; }
+  .chip { display: flex; align-items: center; font-size: 14px; color: #b9b5ad; margin: 3px 16px 3px 0; white-space: nowrap; }
+  .chip::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #55524c; margin-right: 7px; }
+  .chip.ok::before { background: #4caf6d; }
+  .chip.warn::before { background: #e0a43a; }
+  .chip.bad::before { background: #e0533a; }
+  .chip.bad { color: #f0a08f; }
+  .chip small { color: #6f6c66; font-size: 12px; margin-left: 5px; }
+  .meta { margin-left: auto; font-size: 12px; color: #55524c; }
+  .err { color: #a0574a; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="time">
+    <div class="clock" id="clock">--:--</div>
+    <div class="date" id="date"></div>
+    <div class="sun" id="sun"></div>
+  </section>
+
+  <section class="weather" id="weather">
+    <div class="now"><div class="icon">…</div><div class="desc">Загружаю погоду</div></div>
+  </section>
+
+  <section class="status" id="status"></section>
+</div>
+
+<script>
+// ===================== настройки =====================
+var CITY = 'Пенза';
+var LAT = 53.2007, LON = 45.0046;
+// Ссылка на status.json в gist, который обновляет VPS. Пусто -> блок статуса показывает только погоду.
+var STATUS_URL = '';
+var NIGHT_FROM = 23, NIGHT_TO = 7;   // ночью экран приглушается
+
+// ===================== часы =====================
+var DAYS = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
+var MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа',
+              'сентября', 'октября', 'ноября', 'декабря'];
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+function tick() {
+  var d = new Date();
+  document.getElementById('clock').innerHTML =
+    d.getHours() + ':' + pad(d.getMinutes()) + '<span class="sec">' + pad(d.getSeconds()) + '</span>';
+  document.getElementById('date').innerHTML =
+    '<b>' + d.getDate() + ' ' + MONTHS[d.getMonth()] + '</b>, ' + DAYS[d.getDay()];
+  var h = d.getHours();
+  document.body.className = (h >= NIGHT_FROM || h < NIGHT_TO) ? 'night' : '';
+}
+tick();
+setInterval(tick, 1000);
+
+// ===================== погода =====================
+// Коды погоды WMO -> [день, ночь, описание]
+var WMO = {
+  0: ['☀️', '🌙', 'Ясно'], 1: ['🌤', '🌙', 'Почти ясно'], 2: ['⛅️', '☁️', 'Переменная облачность'],
+  3: ['☁️', '☁️', 'Пасмурно'], 45: ['🌫', '🌫', 'Туман'], 48: ['🌫', '🌫', 'Изморозь'],
+  51: ['🌦', '🌧', 'Слабая морось'], 53: ['🌦', '🌧', 'Морось'], 55: ['🌧', '🌧', 'Сильная морось'],
+  56: ['🌧', '🌧', 'Ледяная морось'], 57: ['🌧', '🌧', 'Ледяная морось'],
+  61: ['🌦', '🌧', 'Небольшой дождь'], 63: ['🌧', '🌧', 'Дождь'], 65: ['🌧', '🌧', 'Сильный дождь'],
+  66: ['🌧', '🌧', 'Ледяной дождь'], 67: ['🌧', '🌧', 'Ледяной дождь'],
+  71: ['🌨', '🌨', 'Небольшой снег'], 73: ['🌨', '🌨', 'Снег'], 75: ['❄️', '❄️', 'Сильный снег'],
+  77: ['🌨', '🌨', 'Снежная крупа'], 80: ['🌦', '🌧', 'Ливень'], 81: ['🌧', '🌧', 'Ливни'],
+  82: ['⛈', '⛈', 'Сильный ливень'], 85: ['🌨', '🌨', 'Снегопад'], 86: ['❄️', '❄️', 'Сильный снегопад'],
+  95: ['⛈', '⛈', 'Гроза'], 96: ['⛈', '⛈', 'Гроза с градом'], 99: ['⛈', '⛈', 'Гроза с градом']
+};
+function wmo(code, isDay) {
+  var w = WMO[code] || ['🌡', '🌡', 'Погода'];
+  return { icon: isDay ? w[0] : w[1], text: w[2] };
+}
+function deg(t) { t = Math.round(t); return (t > 0 ? '+' : (t < 0 ? '−' : '')) + Math.abs(t) + '°'; }
+function hhmm(iso) { return iso.slice(11, 16); }
+
+function loadWeather() {
+  var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + LAT + '&longitude=' + LON +
+    '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m,is_day' +
+    '&hourly=temperature_2m,weather_code,precipitation_probability,is_day' +
+    '&daily=temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset' +
+    '&timezone=Europe%2FMoscow&forecast_days=2&wind_speed_unit=ms';
+  fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+    var c = d.current, w = wmo(c.weather_code, c.is_day);
+    var html = '<div class="now"><div class="icon">' + w.icon + '</div>' +
+      '<div class="temp">' + deg(c.temperature_2m) + '</div>' +
+      '<div class="desc"><b>' + w.text + '</b>ощущается ' + deg(c.apparent_temperature) +
+      '<br>ветер ' + Math.round(c.wind_speed_10m) + ' м/с<br>влажность ' + c.relative_humidity_2m + '%</div></div>';
+
+    // следующие 5 точек через 2 часа, начиная со следующего часа
+    var now = c.time.slice(0, 13), start = 0, i;
+    for (i = 0; i < d.hourly.time.length; i++) { if (d.hourly.time[i].slice(0, 13) > now) { start = i; break; } }
+    html += '<div class="hours">';
+    for (i = start; i < start + 10 && i < d.hourly.time.length; i += 2) {
+      var p = d.hourly.precipitation_probability[i];
+      html += '<div>' + hhmm(d.hourly.time[i]) +
+        '<span>' + wmo(d.hourly.weather_code[i], d.hourly.is_day[i]).icon + '</span>' +
+        '<em>' + deg(d.hourly.temperature_2m[i]) + '</em>' +
+        '<i>' + (p >= 20 ? p + '%' : '') + '</i></div>';
+    }
+    html += '</div>';
+
+    var t = d.daily;
+    html += '<div class="tomorrow">Завтра: <b>' + deg(t.temperature_2m_min[1]) + '…' + deg(t.temperature_2m_max[1]) +
+      '</b>, ' + wmo(t.weather_code[1], 1).text.toLowerCase() + '</div>';
+    document.getElementById('weather').innerHTML = html;
+    document.getElementById('sun').innerHTML = CITY + ' · восход ' + hhmm(t.sunrise[0]) + ', закат ' + hhmm(t.sunset[0]);
+    weatherAt = Date.now();
+  }).catch(function () {
+    if (!weatherAt) document.getElementById('weather').innerHTML =
+      '<div class="now"><div class="desc err">Нет связи с сервером погоды</div></div>';
+  });
+}
+var weatherAt = 0;
+loadWeather();
+setInterval(loadWeather, 15 * 60 * 1000);
+
+// ===================== статус VPS =====================
+function ago(sec) {
+  if (sec < 90) return 'только что';
+  var m = Math.round(sec / 60);
+  if (m < 60) return m + ' мин назад';
+  var h = Math.round(m / 60);
+  if (h < 48) return h + ' ч назад';
+  return Math.round(h / 24) + ' дн назад';
+}
+function upFor(sec) {
+  var d = Math.floor(sec / 86400);
+  if (d >= 1) return d + ' дн';
+  var h = Math.floor(sec / 3600);
+  return h >= 1 ? h + ' ч' : Math.floor(sec / 60) + ' мин';
+}
+function chip(cls, text, small) {
+  return '<div class="chip ' + cls + '">' + text + (small ? '<small>' + small + '</small>' : '') + '</div>';
+}
+
+function loadStatus() {
+  var box = document.getElementById('status');
+  if (!STATUS_URL) { box.style.display = 'none'; return; }
+  fetch(STATUS_URL + '?t=' + Date.now(), { cache: 'no-store' })
+    .then(function (r) { return r.json(); })
+    .then(function (s) {
+      var age = Date.now() / 1000 - s.updated, fresh = age < 15 * 60, html = '';
+      if (!fresh) {
+        html += chip('bad', 'VPS молчит', ago(age));
+      } else {
+        var sys = s.system, load = sys.load[0] / (sys.cpus || 1);
+        html += chip(load > 0.9 || sys.mem > 90 || sys.disk > 90 ? 'warn' : 'ok', 'VPS',
+                     'ЦП ' + Math.round(load * 100) + '% · ОЗУ ' + sys.mem + '% · диск ' + sys.disk + '%');
+        for (var i = 0; i < s.bots.length; i++) {
+          var b = s.bots[i];
+          if (b.state === 'active') html += chip('ok', b.title, b.since ? upFor(Date.now() / 1000 - b.since) : '');
+          else if (b.enabled === 'enabled') html += chip('bad', b.title, 'упал');
+          else html += chip('', b.title, 'выключен');
+        }
+        html += chip(s.mac ? 'ok' : '', 'Mac', s.mac ? 'на связи' : 'не на связи');
+        if (s.sync && s.sync.state !== 'unknown')
+          html += chip(s.sync.state === 'idle' && !s.sync.need ? 'ok' : 'warn', 'Синхронизация',
+                       s.sync.state === 'idle' ? (s.sync.need ? 'ждёт ' + s.sync.need : 'готово') : 'идёт');
+      }
+      html += '<div class="meta">' + ago(age) + '</div>';
+      box.innerHTML = html;
+    })
+    .catch(function () { box.innerHTML = chip('warn', 'Статус недоступен', 'нет связи'); });
+}
+loadStatus();
+setInterval(loadStatus, 3 * 60 * 1000);
+
+// раз в 6 часов перезагрузить страницу целиком (подхватить обновления, освободить память)
+setTimeout(function () { location.reload(); }, 6 * 3600 * 1000);
+</script>
+</body>
+</html>

@@ -89,9 +89,80 @@
   .chip small { color: #6f6c66; font-size: 12px; margin-left: 5px; }
   .meta { margin-left: auto; font-size: 12px; color: #55524c; }
   .err { color: #a0574a; }
+
+  /* ---------- фоторамка ---------- */
+  .photo {
+    position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+    background-size: cover; background-position: center;
+    opacity: 0; transition: opacity 2.5s;
+  }
+  .photo.show { opacity: 1; }
+  .shade {
+    position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: none;
+    background: linear-gradient(90deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.45) 55%, rgba(0,0,0,.6) 100%);
+  }
+  body.photos .shade { display: block; }
+  body.photos .clock, body.photos .now .temp { text-shadow: 0 2px 12px rgba(0,0,0,.6); }
+  body.photos .status, body.photos .hours { border-top-color: rgba(255,255,255,.15); }
+
+  /* ---------- кнопки в углу ---------- */
+  .corner {
+    position: absolute; top: 6px; right: 8px; z-index: 5; display: flex;
+    right: max(8px, env(safe-area-inset-right));
+  }
+  .corner button {
+    width: 40px; height: 40px; margin-left: 4px; border: 0; border-radius: 20px;
+    background: rgba(255,255,255,.06); color: #8a867e; font-size: 19px; line-height: 40px; padding: 0;
+  }
+  .corner .mini {
+    width: auto; padding: 0 12px; font-size: 15px; color: #f0c27a;
+    font-variant-numeric: tabular-nums; display: none;
+  }
+  .corner .mini.on { display: block; }
+
+  /* ---------- окна поверх ---------- */
+  .sheet {
+    position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 10;
+    background: #000; display: none;
+    flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  }
+  .sheet.open { display: flex; }
+  .sheet .x {
+    position: absolute; top: 8px; right: 10px; width: 44px; height: 44px; border: 0;
+    background: none; color: #8a867e; font-size: 26px;
+  }
+  .btn {
+    border: 0; border-radius: 22px; padding: 11px 22px; margin: 6px; font-size: 17px;
+    background: #2a2925; color: #e8e6e1; font-family: inherit;
+  }
+  .btn.main { background: #e8e6e1; color: #111; font-weight: 600; }
+  .btn.red { background: #3a1f1a; color: #f0a08f; }
+  .hint { color: #77736c; font-size: 14px; margin: 8px 24px; line-height: 1.4; max-width: 460px; }
+
+  /* ---------- помидор ---------- */
+  .pomo-phase { font-size: 18px; letter-spacing: 1px; color: #f0c27a; text-transform: uppercase; }
+  .pomo-phase.rest { color: #6fc28a; }
+  .pomo-ring { position: relative; width: 230px; height: 230px; margin: 8px auto; }
+  .pomo-ring svg { width: 230px; height: 230px; -webkit-transform: rotate(-90deg); transform: rotate(-90deg); }
+  .pomo-time {
+    position: absolute; top: 0; left: 0; width: 230px; line-height: 230px;
+    font-size: 64px; font-weight: 200; font-variant-numeric: tabular-nums;
+  }
+  .pomo-count { color: #8a867e; font-size: 15px; margin-bottom: 4px; }
+  @media (orientation: landscape) {
+    .pomo-box { display: flex; align-items: center; }
+    .pomo-side { margin-left: 28px; width: 300px; display: flex; flex-direction: column; align-items: center; }
+    .pomo-side .hint { margin: 8px 0; }
+  }
+  .flash { -webkit-animation: flash 1s 3; animation: flash 1s 3; }
+  @-webkit-keyframes flash { 50% { background: #5a3a12; } }
+  @keyframes flash { 50% { background: #5a3a12; } }
 </style>
 </head>
 <body>
+<div class="photo" id="photoA"></div>
+<div class="photo" id="photoB"></div>
+<div class="shade"></div>
 <div class="wrap">
   <section class="time">
     <div class="clock" id="clock">--:--</div>
@@ -106,6 +177,51 @@
   <section class="status" id="status"></section>
 </div>
 
+<div class="corner">
+  <button class="mini" id="pomoMini"></button>
+  <button id="pomoBtn" aria-label="Таймер">🍅</button>
+  <button id="photoBtn" aria-label="Фоторамка">🖼️</button>
+</div>
+
+<div class="sheet" id="pomoSheet">
+  <button class="x" data-close="pomoSheet">✕</button>
+  <div class="pomo-box">
+    <div>
+      <div class="pomo-phase" id="pomoPhase">Работа</div>
+      <div class="pomo-ring">
+        <svg viewBox="0 0 230 230">
+          <circle cx="115" cy="115" r="104" fill="none" stroke="#24231f" stroke-width="8"/>
+          <circle id="pomoArc" cx="115" cy="115" r="104" fill="none" stroke="#f0c27a" stroke-width="8"
+                  stroke-linecap="round" stroke-dasharray="653.5" stroke-dashoffset="0"/>
+        </svg>
+        <div class="pomo-time" id="pomoTime">25:00</div>
+      </div>
+    </div>
+    <div class="pomo-side">
+      <div class="pomo-count" id="pomoCount"></div>
+      <div>
+        <button class="btn main" id="pomoStart">Старт</button>
+        <button class="btn" id="pomoReset">Сброс</button>
+      </div>
+      <button class="btn" id="pomoSkip">Пропустить этап</button>
+      <div class="hint">25 минут работы, 5 минут отдыха, после 4 помидоров 15 минут. В конце этапа звук и мигание.</div>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="photoSheet">
+  <button class="x" data-close="photoSheet">✕</button>
+  <div style="font-size:22px">Фоторамка</div>
+  <div class="hint" id="photoInfo"></div>
+  <div>
+    <button class="btn main" id="photoAdd">Добавить фото</button>
+    <button class="btn" id="photoToggle">Выключить</button>
+  </div>
+  <button class="btn red" id="photoClear">Удалить все фото</button>
+  <div class="hint">Фото хранятся только в памяти этого телефона и никуда не отправляются. Меняются раз в минуту.</div>
+  <input type="file" id="photoInput" accept="image/*" multiple style="display:none">
+</div>
+
 <script>
 // ===================== настройки =====================
 var CITY = 'Пенза';
@@ -118,6 +234,11 @@ var NIGHT_FROM = 23, NIGHT_TO = 7;   // ночью экран приглушае
 var DAYS = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
 var MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа',
               'сентября', 'октября', 'ноября', 'декабря'];
+function setClass(el, c, on) {
+  var has = (' ' + el.className + ' ').indexOf(' ' + c + ' ') >= 0;
+  if (on && !has) el.className = (el.className + ' ' + c).replace(/^ /, '');
+  if (!on && has) el.className = (' ' + el.className + ' ').replace(' ' + c + ' ', ' ').replace(/^ | $/g, '');
+}
 function pad(n) { return (n < 10 ? '0' : '') + n; }
 
 function tick() {
@@ -127,7 +248,7 @@ function tick() {
   document.getElementById('date').innerHTML =
     '<b>' + d.getDate() + ' ' + MONTHS[d.getMonth()] + '</b>, ' + DAYS[d.getDay()];
   var h = d.getHours();
-  document.body.className = (h >= NIGHT_FROM || h < NIGHT_TO) ? 'night' : '';
+  setClass(document.body, 'night', h >= NIGHT_FROM || h < NIGHT_TO);
 }
 tick();
 setInterval(tick, 1000);
@@ -245,8 +366,196 @@ function loadStatus() {
 loadStatus();
 setInterval(loadStatus, 3 * 60 * 1000);
 
+
+// ===================== окна =====================
+function $(id) { return document.getElementById(id); }
+function openSheet(id) { setClass($(id), 'open', true); }
+function closeSheet(id) { setClass($(id), 'open', false); }
+var xs = document.querySelectorAll('[data-close]');
+for (var xi = 0; xi < xs.length; xi++) {
+  xs[xi].addEventListener('click', function () { closeSheet(this.getAttribute('data-close')); });
+}
+
+// ===================== фоторамка =====================
+// Фото лежат в IndexedDB этого телефона как уменьшенные JPEG (строки data:), наружу не уходят.
+var PHOTO_EVERY = 60 * 1000, PHOTO_MAX = 1334;
+var photoKeys = [], photoOrder = [], photoPos = 0, photoFront = 'photoA', db = null;
+var photosOn = localStorage.getItem('photosOn') !== '0';
+
+function openDb(cb) {
+  if (db) return cb(db);
+  if (!window.indexedDB) return cb(null);
+  var rq = indexedDB.open('panel', 1);
+  rq.onupgradeneeded = function () { rq.result.createObjectStore('photos', { autoIncrement: true }); };
+  rq.onsuccess = function () { db = rq.result; cb(db); };
+  rq.onerror = function () { cb(null); };
+}
+function loadKeys(cb) {
+  openDb(function (d) {
+    if (!d) { photoKeys = []; return cb(); }
+    var rq = d.transaction('photos', 'readonly').objectStore('photos').getAllKeys();
+    rq.onsuccess = function () { photoKeys = rq.result || []; cb(); };
+    rq.onerror = function () { photoKeys = []; cb(); };
+  });
+}
+function shuffle(a) {
+  for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; }
+  return a;
+}
+function showNextPhoto() {
+  var active = photosOn && photoKeys.length > 0;
+  setClass(document.body, 'photos', active);
+  if (!active) { setClass($('photoA'), 'show', false); setClass($('photoB'), 'show', false); return; }
+  if (photoPos >= photoOrder.length) { photoOrder = shuffle(photoKeys.slice()); photoPos = 0; }
+  var key = photoOrder[photoPos++];
+  db.transaction('photos', 'readonly').objectStore('photos').get(key).onsuccess = function (e) {
+    var data = e.target.result; if (!data) return;
+    var back = photoFront === 'photoA' ? 'photoB' : 'photoA';
+    $(back).style.backgroundImage = 'url(' + data + ')';
+    setClass($(back), 'show', true);
+    setClass($(photoFront), 'show', false);
+    photoFront = back;
+  };
+}
+function photoInfo() {
+  var n = photoKeys.length;
+  $('photoInfo').innerHTML = n ? 'Сейчас фото: ' + n : 'Фото пока нет. Нажмите «Добавить фото» и выберите несколько снимков.';
+  $('photoToggle').innerHTML = photosOn ? 'Выключить' : 'Включить';
+  $('photoToggle').style.display = n ? '' : 'none';
+  $('photoClear').style.display = n ? '' : 'none';
+}
+function shrink(file, cb) {
+  var url = URL.createObjectURL(file), img = new Image();
+  img.onload = function () {
+    var k = Math.min(1, PHOTO_MAX / Math.max(img.width, img.height));
+    var c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    cb(c.toDataURL('image/jpeg', 0.82));
+  };
+  img.onerror = function () { URL.revokeObjectURL(url); cb(null); };
+  img.src = url;
+}
+$('photoBtn').addEventListener('click', function () { photoInfo(); openSheet('photoSheet'); });
+$('photoAdd').addEventListener('click', function () { $('photoInput').click(); });
+$('photoInput').addEventListener('change', function () {
+  var files = [].slice.call(this.files || []), done = 0;
+  if (!files.length) return;
+  $('photoInfo').innerHTML = 'Сохраняю фото: 0 из ' + files.length;
+  openDb(function (d) {
+    if (!d) { $('photoInfo').innerHTML = 'Этот браузер не даёт сохранить фото.'; return; }
+    (function next() {
+      if (!files.length) {
+        $('photoInput').value = '';
+        loadKeys(function () { photoOrder = []; photoInfo(); showNextPhoto(); });
+        return;
+      }
+      shrink(files.shift(), function (data) {
+        var after = function () { done++; $('photoInfo').innerHTML = 'Сохраняю фото: ' + done + ' из ' + (done + files.length); next(); };
+        if (!data) return after();
+        var tx = d.transaction('photos', 'readwrite');
+        tx.objectStore('photos').add(data);
+        tx.oncomplete = after; tx.onerror = after;
+      });
+    })();
+  });
+});
+$('photoToggle').addEventListener('click', function () {
+  photosOn = !photosOn; localStorage.setItem('photosOn', photosOn ? '1' : '0'); photoInfo(); showNextPhoto();
+});
+$('photoClear').addEventListener('click', function () {
+  if (!confirm('Удалить все фото из фоторамки?')) return;
+  openDb(function (d) {
+    var tx = d.transaction('photos', 'readwrite'); tx.objectStore('photos').clear();
+    tx.oncomplete = function () { photoKeys = []; photoOrder = []; photoInfo(); showNextPhoto(); };
+  });
+});
+loadKeys(showNextPhoto);
+setInterval(showNextPhoto, PHOTO_EVERY);
+
+// ===================== таймер-помидор =====================
+var WORK = 25 * 60, REST = 5 * 60, LONG = 15 * 60, ARC = 653.5;
+// состояние в localStorage: переживает перезагрузку страницы
+var pomo = JSON.parse(localStorage.getItem('pomo') || 'null') ||
+  { phase: 'work', left: WORK, endsAt: 0, done: 0, day: '' };
+var audio = null;
+
+function today() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function savePomo() { localStorage.setItem('pomo', JSON.stringify(pomo)); }
+function phaseLen(ph) { return ph === 'work' ? WORK : (ph === 'long' ? LONG : REST); }
+function pomoLeft() { return pomo.endsAt ? Math.max(0, Math.round((pomo.endsAt - Date.now()) / 1000)) : pomo.left; }
+function mmss(t) { return pad(Math.floor(t / 60)) + ':' + pad(t % 60); }
+
+function beep() {
+  if (!audio) return;
+  try {
+    for (var i = 0; i < 3; i++) {
+      var o = audio.createOscillator(), g = audio.createGain(), t0 = audio.currentTime + i * 0.45;
+      o.frequency.value = 880; o.connect(g); g.connect(audio.destination);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.35);
+      o.start(t0); o.stop(t0 + 0.36);
+    }
+  } catch (e) {}
+}
+function unlockAudio() {
+  // iOS разрешает звук только после нажатия, поэтому готовим его по кнопке «Старт»
+  try {
+    if (!audio) { var AC = window.AudioContext || window.webkitAudioContext; if (AC) audio = new AC(); }
+    if (audio && audio.state === 'suspended') audio.resume();
+  } catch (e) {}
+}
+function nextPhase() {
+  if (pomo.phase === 'work') {
+    pomo.done++;
+    pomo.phase = pomo.done % 4 === 0 ? 'long' : 'rest';
+  } else {
+    pomo.phase = 'work';
+  }
+  pomo.left = phaseLen(pomo.phase); pomo.endsAt = 0;
+  savePomo();
+}
+function drawPomo() {
+  if (pomo.day !== today()) { pomo.day = today(); pomo.done = 0; savePomo(); }
+  var left = pomoLeft();
+  if (pomo.endsAt && left === 0) {
+    nextPhase(); beep();
+    var sh = $('pomoSheet'); setClass(sh, 'flash', false); void sh.offsetWidth; setClass(sh, 'flash', true);
+    openSheet('pomoSheet');
+    left = pomoLeft();
+  }
+  var running = !!pomo.endsAt, rest = pomo.phase !== 'work';
+  $('pomoTime').innerHTML = mmss(left);
+  $('pomoPhase').innerHTML = pomo.phase === 'work' ? 'Работа' : (pomo.phase === 'long' ? 'Большой перерыв' : 'Перерыв');
+  $('pomoPhase').className = 'pomo-phase' + (rest ? ' rest' : '');
+  $('pomoArc').setAttribute('stroke', rest ? '#6fc28a' : '#f0c27a');
+  $('pomoArc').setAttribute('stroke-dashoffset', String(ARC * (1 - left / phaseLen(pomo.phase))));
+  $('pomoStart').innerHTML = running ? 'Пауза' : (left < phaseLen(pomo.phase) ? 'Дальше' : 'Старт');
+  $('pomoCount').innerHTML = 'Помидоров сегодня: ' + pomo.done;
+  $('pomoMini').innerHTML = (rest ? '☕️ ' : '🍅 ') + mmss(left);
+  setClass($('pomoMini'), 'on', running || left < phaseLen(pomo.phase));
+}
+$('pomoBtn').addEventListener('click', function () { drawPomo(); openSheet('pomoSheet'); });
+$('pomoMini').addEventListener('click', function () { drawPomo(); openSheet('pomoSheet'); });
+$('pomoStart').addEventListener('click', function () {
+  unlockAudio();
+  if (pomo.endsAt) { pomo.left = pomoLeft(); pomo.endsAt = 0; }
+  else { pomo.endsAt = Date.now() + pomoLeft() * 1000; }
+  savePomo(); drawPomo();
+});
+$('pomoReset').addEventListener('click', function () {
+  pomo.phase = 'work'; pomo.left = WORK; pomo.endsAt = 0; savePomo(); drawPomo();
+});
+$('pomoSkip').addEventListener('click', function () { nextPhase(); drawPomo(); });
+drawPomo();
+setInterval(drawPomo, 1000);
+
 // раз в 6 часов перезагрузить страницу целиком (подхватить обновления, освободить память)
-setTimeout(function () { location.reload(); }, 6 * 3600 * 1000);
+setInterval(function () {
+  if (performance.now() > 6 * 3600 * 1000 && !pomo.endsAt) location.reload();
+}, 10 * 60 * 1000);
 </script>
 </body>
 </html>

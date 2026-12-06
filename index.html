@@ -107,8 +107,14 @@
 
   /* ---------- кнопки в углу ---------- */
   .corner {
-    position: absolute; top: 6px; right: 8px; z-index: 5; display: flex;
+    position: absolute; bottom: 6px; right: 8px; z-index: 5; display: flex;
     right: max(8px, env(safe-area-inset-right));
+    bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .status { padding-right: 96px; min-height: 34px; min-width: 0; }
+  body.timer .status { padding-right: 180px; }
+  @media (orientation: portrait) {
+    .status, body.timer .status { padding-right: 0; padding-bottom: 46px; }
   }
   .corner button {
     width: 40px; height: 40px; margin-left: 4px; border: 0; border-radius: 20px;
@@ -336,7 +342,7 @@ function chip(cls, text, small) {
 
 function loadStatus() {
   var box = document.getElementById('status');
-  if (!STATUS_URL) { box.style.display = 'none'; return; }
+  if (!STATUS_URL) { box.innerHTML = ''; box.style.borderTop = '0'; return; }
   fetch(STATUS_URL + '?t=' + Date.now(), { cache: 'no-store' })
     .then(function (r) { return r.json(); })
     .then(function (s) {
@@ -535,7 +541,9 @@ function drawPomo() {
   $('pomoStart').innerHTML = running ? 'Пауза' : (left < phaseLen(pomo.phase) ? 'Дальше' : 'Старт');
   $('pomoCount').innerHTML = 'Помидоров сегодня: ' + pomo.done;
   $('pomoMini').innerHTML = (rest ? '☕️ ' : '🍅 ') + mmss(left);
-  setClass($('pomoMini'), 'on', running || left < phaseLen(pomo.phase));
+  var miniOn = running || left < phaseLen(pomo.phase);
+  setClass($('pomoMini'), 'on', miniOn);
+  setClass(document.body, 'timer', miniOn);
 }
 $('pomoBtn').addEventListener('click', function () { drawPomo(); openSheet('pomoSheet'); });
 $('pomoMini').addEventListener('click', function () { drawPomo(); openSheet('pomoSheet'); });
